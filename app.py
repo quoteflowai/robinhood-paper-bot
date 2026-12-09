@@ -520,3 +520,113 @@ else:
 
 st.divider()
 st.caption("V4 remains a paper simulator: long-only stock/crypto positions, no margin, leverage, shorting, live execution, or broker connection. Options are modeled with estimated midpoint quotes and the standard 100-share multiplier; spreads, fees, slippage, exercise, assignment, and expiration settlement are not fully modeled. Session data may reset when the app server restarts. I'm not a financial advisor; this is not a recommendation to trade.")
+Python
+
+# ==========================================
+# VERSION 6 - PAPER TRADING ENGINE
+# ==========================================
+
+st.divider()
+st.header("💹 Version 6 - Paper Trading Engine")
+
+st.caption("Simulation only. No real-money trades.")
+
+if "v6_balance" not in st.session_state:
+    st.session_state.v6_balance = 100.00
+
+if "v6_positions" not in st.session_state:
+    st.session_state.v6_positions = []
+
+if "v6_history" not in st.session_state:
+    st.session_state.v6_history = []
+
+st.subheader("Paper Account")
+
+st.metric("Available Cash", f"${st.session_state.v6_balance:.2f}")
+
+st.metric(
+    "Open Positions",
+    len(st.session_state.v6_positions)
+)
+
+st.subheader("Execute Hypothetical Trade")
+
+v6_symbol = st.selectbox(
+    "Stock symbol",
+    ["AAPL", "MSFT", "NVDA", "AMD", "TSLA", "SPY", "QQQ"],
+    key="v6_symbol"
+)
+
+v6_type = st.selectbox(
+    "Option type",
+    ["CALL", "PUT"],
+    key="v6_type"
+)
+
+v6_strike = st.number_input(
+    "Strike price",
+    min_value=0.01,
+    value=100.00,
+    key="v6_strike"
+)
+
+v6_premium = st.number_input(
+    "Premium per share",
+    min_value=0.01,
+    value=2.00,
+    key="v6_premium"
+)
+
+v6_contracts = st.number_input(
+    "Contracts",
+    min_value=1,
+    max_value=10,
+    value=1,
+    key="v6_contracts"
+)
+
+v6_cost = round(v6_premium * 100 * v6_contracts, 2)
+
+st.write("Total trade cost:", f"${v6_cost:.2f}")
+
+if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
+
+    if v6_cost > st.session_state.v6_balance:
+        st.error("Insufficient paper trading funds.")
+
+    else:
+        trade = {
+            "symbol": v6_symbol,
+            "type": v6_type,
+            "strike": v6_strike,
+            "premium": v6_premium,
+            "contracts": v6_contracts,
+            "cost": v6_cost
+        }
+
+        st.session_state.v6_balance -= v6_cost
+        st.session_state.v6_positions.append(trade)
+        st.session_state.v6_history.append(trade.copy())
+
+        st.success("Paper trade executed successfully!")
+
+st.subheader("Open Paper Positions")
+
+if st.session_state.v6_positions:
+    st.dataframe(st.session_state.v6_positions)
+else:
+    st.info("No open paper positions.")
+
+st.subheader("Paper Trade History")
+
+if st.session_state.v6_history:
+    st.dataframe(st.session_state.v6_history)
+else:
+    st.info("No trades recorded yet.")
+
+if st.button("RESET PAPER ACCOUNT", key="v6_reset"):
+    st.session_state.v6_balance = 100.00
+    st.session_state.v6_positions = []
+    st.session_state.v6_history = []
+    st.success("Paper account reset.")
+    st.rerun()
