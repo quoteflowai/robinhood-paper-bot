@@ -609,8 +609,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
         st.session_state.v9_loaded = True
 
     except Exception as e:
-        st.error(f"Could not load saved trading data: {e}")
-
+        st.exception(e)
 
 st.subheader("Paper Account")
 
