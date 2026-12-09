@@ -769,3 +769,132 @@ st.caption(
     "Stop-loss and take-profit levels are analytical only; "
     "they do not automatically execute."
 )
+
+
+# ==========================================
+# VERSION 8 - TRADE CLOSING & PROFIT/LOSS
+# ==========================================
+
+st.divider()
+st.header("💰 Version 8 - Trade Closing & P/L")
+
+st.caption("Paper trading only. Closing prices are entered manually.")
+
+v8_positions = st.session_state.get("v6_positions", [])
+
+if v8_positions:
+
+    st.subheader("Close an Open Paper Position")
+
+    v8_selected = st.selectbox(
+        "Select position to close",
+        options=list(range(len(v8_positions))),
+        format_func=lambda i: (
+            f'{v8_positions[i]["symbol"]} '
+            f'{v8_positions[i]["type"]} | '
+            f'Strike: ${float(v8_positions[i]["strike"]):.2f} | '
+            f'Entry: ${float(v8_positions[i]["premium"]):.2f} | '
+            f'Contracts: {v8_positions[i]["contracts"]}'
+        ),
+        key="v8_position_select"
+    )
+
+    v8_trade = v8_positions[v8_selected]
+
+    v8_close_price = st.number_input(
+        "Hypothetical closing premium per share",
+        min_value=0.0,
+        value=float(v8_trade["premium"]),
+        step=0.05,
+        format="%.2f",
+        key="v8_close_price"
+    )
+
+    v8_contracts = int(v8_trade["contracts"])
+    v8_entry = float(v8_trade["premium"])
+
+    v8_closing_value = v8_close_price * 100 * v8_contracts
+    v8_pnl = (
+        (v8_close_price - v8_entry)
+        * 100
+        * v8_contracts
+    )
+
+    st.metric(
+        "Hypothetical realized P/L",
+        f"${v8_pnl:.2f}"
+    )
+
+    st.metric(
+        "Closing proceeds",
+        f"${v8_closing_value:.2f}"
+    )
+
+    if st.button("Close Paper Position", key="v8_close_button"):
+
+        if "v7_closed_trades" not in st.session_state:
+            st.session_state.v7_closed_trades = []
+
+        st.session_state.v6_balance = (
+            float(st.session_state.get("v6_balance", 0))
+            + v8_closing_value
+        )
+
+        st.session_state.v7_closed_trades.append({
+            "symbol": v8_trade["symbol"],
+            "type": v8_trade["type"],
+            "entry_premium": v8_entry,
+            "closing_premium": v8_close_price,
+            "contracts": v8_contracts,
+            "pnl": round(v8_pnl, 2)
+        })
+
+        st.session_state.v6_positions.pop(v8_selected)
+
+        st.success(
+            f"Position closed! Realized P/L: ${v8_pnl:.2f}"
+        )
+
+        st.rerun()
+
+else:
+    st.info("No open paper positions to close.")
+
+st.subheader("Closed Trade History")
+
+v8_history = st.session_state.get("v7_closed_trades", [])
+
+if v8_history:
+
+    st.dataframe(v8_history)
+
+    v8_total_pnl = sum(
+        float(trade["pnl"]) for trade in v8_history
+    )
+
+    v8_wins = sum(
+        1 for trade in v8_history if trade["pnl"] > 0
+    )
+
+    v8_losses = sum(
+        1 for trade in v8_history if trade["pnl"] < 0
+    )
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Total Realized P/L", f"${v8_total_pnl:.2f}")
+    col2.metric("Winning Trades", v8_wins)
+    col3.metric("Losing Trades", v8_losses)
+
+else:
+    st.info("No closed trades yet.")
+
+st.metric(
+    "Paper Account Cash Balance",
+    f'${float(st.session_state.get("v6_balance", 0)):.2f}'
+)
+
+st.caption(
+    "Closing proceeds and P/L are hypothetical estimates. "
+    "This tool does not connect to Robinhood or execute real orders."
+)
