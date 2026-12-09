@@ -1,3 +1,4 @@
+import json
 import streamlit as st
 import yfinance as yf
 import pandas as pd
@@ -552,7 +553,17 @@ if "v6_positions" not in st.session_state:
 
 if "v6_history" not in st.session_state:
     st.session_state.v6_history = []
-    
+    def v9_normalize_rows(data):
+    if isinstance(data, str):
+        data = json.loads(data)
+
+    if isinstance(data, list):
+        data = [
+            json.loads(item) if isinstance(item, str) else item
+            for item in data
+        ]
+
+    return data
 # VERSION 9 - LOAD SAVED PAPER TRADING DATA
 
 if supabase is not None and not st.session_state.get("v9_loaded", False):
@@ -564,10 +575,12 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .execute()
         )
 
-        if account.data:
-            st.session_state.v6_balance = float(
-                account.data[0]["cash_balance"]
-            )
+        account_rows = v9_normalize_rows(account.data)
+
+if account_rows:
+    st.session_state.v6_balance = float(
+        account_rows[0]["cash_balance"]
+    )
 
         positions = (
             supabase.table("paper_positions")
@@ -577,7 +590,9 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
 
         st.session_state.v6_positions = []
 
-        for position in positions.data:
+        position_rows = v9_normalize_rows(positions.data)
+
+for position in position_rows:
             st.session_state.v6_positions.append({
                 "symbol": position["symbol"],
                 "type": position["type"],
@@ -593,7 +608,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .order("closed_at", desc=True)
             .execute()
         )
-
+closed_rows = v9_normalize_rows(closed.data)
         st.session_state.v7_closed_trades = [
             {
                 "symbol": trade["symbol"],
@@ -603,13 +618,13 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
                 "contracts": int(trade["contracts"]),
                 "pnl": float(trade["pnl"])
             }
-            for trade in closed.data
+            for trade in closed_rows
         ]
 
         st.session_state.v9_loaded = True
 
     except Exception as e:
-        st.exception(e)
+        st.exception(e) 
 
 st.subheader("Paper Account")
 
