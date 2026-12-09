@@ -575,7 +575,8 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .execute()
         )
 
-        account_rows = v9_normalize_rows(account.data) 
+        account_rows = v9_normalize_rows(account.data)
+
         if account_rows:
             st.session_state.v6_balance = float(
                 account_rows[0]["cash_balance"]
@@ -591,7 +592,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
 
         position_rows = v9_normalize_rows(positions.data)
 
-for position in position_rows:
+        for position in position_rows:
             st.session_state.v6_positions.append({
                 "symbol": position["symbol"],
                 "type": position["type"],
@@ -607,7 +608,9 @@ for position in position_rows:
             .order("closed_at", desc=True)
             .execute()
         )
-closed_rows = v9_normalize_rows(closed.data)
+
+        closed_rows = v9_normalize_rows(closed.data)
+
         st.session_state.v7_closed_trades = [
             {
                 "symbol": trade["symbol"],
