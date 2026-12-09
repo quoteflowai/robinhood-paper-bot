@@ -579,8 +579,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
 
         st.session_state.v6_positions = []
 
-        position_rows = v9_normalize_rows(positions.data)
-
+        position_rows = []
         for position in position_rows:
             st.session_state.v6_positions.append({
                 "symbol": position["symbol"],
