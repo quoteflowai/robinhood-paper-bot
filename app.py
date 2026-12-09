@@ -555,7 +555,7 @@ if "v6_history" not in st.session_state:
     st.session_state.v6_history = []
     def v9_normalize_rows(data):
         if isinstance(data, str):
-        data = json.loads(data)
+            data = json.loads(data)
 
     if isinstance(data, list):
         data = [
