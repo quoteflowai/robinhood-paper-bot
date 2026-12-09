@@ -575,12 +575,12 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .execute()
         )
 
-account_rows = v9_normalize_rows(account.data)
-
-if account_rows:
-    st.session_state.v6_balance = float(
-        account_rows[0]["cash_balance"]
-    )
+        account_rows = 
+v9_normalize_rows(account.data)
+        if account_rows:
+            st.session_state.v6_balance = float(
+                account_rows[0]["cash_balance"]
+            )
 
         positions = (
             supabase.table("paper_positions")
