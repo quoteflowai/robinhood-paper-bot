@@ -3,8 +3,21 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, date
-
+from supabase import create_client
 st.set_page_config(page_title="Robinhood Paper Trading Lab V4", page_icon="📈", layout="wide")
+@st.cache_resource
+def get_supabase_client():
+    url = st.secrets["SUPABASE_URL"]
+    key = st.secrets["SUPABASE_KEY"]
+    return create_client(url, key)
+
+try:
+    supabase = get_supabase_client()
+    st.session_state["supabase_connected"] = True
+except Exception as e:
+    supabase = None
+    st.session_state["supabase_connected"] = False
+    st.error("Supabase connection failed. Check Streamlit Secrets.")
 DEFAULT_CASH = 100.0
 STOCKS = ["SPY", "QQQ", "AAPL", "NVDA", "AMD", "TSLA"]
 CRYPTOS = ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD"]
