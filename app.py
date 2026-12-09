@@ -380,7 +380,7 @@ if st.session_state.options_positions:
 else:
     st.info("No open options positions. Load a market chain or use the manual quote fallback to create a paper position.")
 
-Python
+
 
 # ==========================================
 # VERSION 5 - AUTOMATED OPTIONS SCANNER
