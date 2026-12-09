@@ -520,7 +520,7 @@ else:
 
 st.divider()
 st.caption("V4 remains a paper simulator: long-only stock/crypto positions, no margin, leverage, shorting, live execution, or broker connection. Options are modeled with estimated midpoint quotes and the standard 100-share multiplier; spreads, fees, slippage, exercise, assignment, and expiration settlement are not fully modeled. Session data may reset when the app server restarts. I'm not a financial advisor; this is not a recommendation to trade.")
-Python
+
 
 # ==========================================
 # VERSION 6 - PAPER TRADING ENGINE
