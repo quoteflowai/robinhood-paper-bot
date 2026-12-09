@@ -552,6 +552,65 @@ if "v6_positions" not in st.session_state:
 
 if "v6_history" not in st.session_state:
     st.session_state.v6_history = []
+    
+# VERSION 9 - LOAD SAVED PAPER TRADING DATA
+
+if supabase is not None and not st.session_state.get("v9_loaded", False):
+    try:
+        account = (
+            supabase.table("paper_account")
+            .select("*")
+            .eq("id", 1)
+            .execute()
+        )
+
+        if account.data:
+            st.session_state.v6_balance = float(
+                account.data[0]["cash_balance"]
+            )
+
+        positions = (
+            supabase.table("paper_positions")
+            .select("*")
+            .execute()
+        )
+
+        st.session_state.v6_positions = []
+
+        for position in positions.data:
+            st.session_state.v6_positions.append({
+                "symbol": position["symbol"],
+                "type": position["type"],
+                "strike": float(position["strike"]),
+                "premium": float(position["premium"]),
+                "contracts": int(position["contracts"]),
+                "_db_id": position["id"]
+            })
+
+        closed = (
+            supabase.table("paper_trades")
+            .select("*")
+            .order("closed_at", desc=True)
+            .execute()
+        )
+
+        st.session_state.v7_closed_trades = [
+            {
+                "symbol": trade["symbol"],
+                "type": trade["option_type"],
+                "entry_premium": float(trade["entry_premium"]),
+                "closing_premium": float(trade["closing_premium"]),
+                "contracts": int(trade["contracts"]),
+                "pnl": float(trade["pnl"])
+            }
+            for trade in closed.data
+        ]
+
+        st.session_state.v9_loaded = True
+
+    except Exception as e:
+        st.error(f"Could not load saved trading data: {e}")
+
 
 st.subheader("Paper Account")
 
