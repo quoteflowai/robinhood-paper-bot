@@ -553,7 +553,7 @@ if "v6_positions" not in st.session_state:
 
 if "v6_history" not in st.session_state:
     st.session_state.v6_history = []
-   v9_normalize_rows = lambda data: [] if data is None or (isinstance(data, str) and not data.strip()) else json.loads(data) if isinstance(data, str) else [json.loads(item) if isinstance(item, str) and item.strip() else item for item in data] if isinstance(data, list) else data
+v9_normalize_rows = lambda data: [] if data is None or (isinstance(data, str) and not data.strip()) else json.loads(data) if isinstance(data, str) else [json.loads(item) if isinstance(item, str) and item.strip() else item for item in data] if isinstance(data, list) else data
 # VERSION 9 - LOAD SAVED PAPER TRADING DATA
 
 if supabase is not None and not st.session_state.get("v9_loaded", False):
