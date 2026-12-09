@@ -563,7 +563,7 @@ if isinstance(data, list):
             for item in data
         ]
 
-    return data
+return data
 # VERSION 9 - LOAD SAVED PAPER TRADING DATA
 
 if supabase is not None and not st.session_state.get("v9_loaded", False):
