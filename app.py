@@ -630,3 +630,142 @@ if st.button("RESET PAPER ACCOUNT", key="v6_reset"):
     st.session_state.v6_history = []
     st.success("Paper account reset.")
     st.rerun()
+
+
+# ==========================================
+# VERSION 7 - PERFORMANCE & RISK MANAGEMENT
+# ==========================================
+
+st.divider()
+st.header("📊 Version 7 - Trading Intelligence")
+
+st.caption("Hypothetical performance analysis. Paper trading only.")
+
+if "v7_closed_trades" not in st.session_state:
+    st.session_state.v7_closed_trades = []
+
+if "v7_risk_percent" not in st.session_state:
+    st.session_state.v7_risk_percent = 2.0
+
+st.subheader("Risk Management")
+
+v7_risk_percent = st.slider(
+    "Maximum account risk per trade (%)",
+    min_value=1.0,
+    max_value=10.0,
+    value=2.0,
+    step=0.5,
+    key="v7_risk"
+)
+
+v7_stop_percent = st.slider(
+    "Stop-loss (%)",
+    min_value=5,
+    max_value=90,
+    value=30,
+    step=5,
+    key="v7_stop"
+)
+
+v7_target_percent = st.slider(
+    "Take-profit (%)",
+    min_value=5,
+    max_value=300,
+    value=50,
+    step=5,
+    key="v7_target"
+)
+
+v7_balance = st.session_state.get("v6_balance", 100.0)
+
+v7_max_risk = v7_balance * v7_risk_percent / 100
+
+st.metric("Maximum planned risk", f"${v7_max_risk:.2f}")
+
+st.subheader("Open Position Risk Analysis")
+
+v7_positions = st.session_state.get("v6_positions", [])
+
+if v7_positions:
+
+    v7_analysis = []
+
+    for trade in v7_positions:
+
+        entry = float(trade["premium"])
+        contracts = int(trade["contracts"])
+        quantity = contracts * 100
+
+        stop_price = entry * (1 - v7_stop_percent / 100)
+        target_price = entry * (1 + v7_target_percent / 100)
+
+        max_loss = round(
+            (entry - stop_price) * quantity, 2
+        )
+
+        potential_profit = round(
+            (target_price - entry) * quantity, 2
+        )
+
+        v7_analysis.append({
+            "Symbol": trade["symbol"],
+            "Option": trade["type"],
+            "Entry Premium": entry,
+            "Stop Premium": round(stop_price, 2),
+            "Target Premium": round(target_price, 2),
+            "Hypothetical Max Loss": max_loss,
+            "Hypothetical Target Profit": potential_profit
+        })
+
+    st.dataframe(v7_analysis)
+
+else:
+    st.info("Execute a Version 6 paper trade to analyze positions.")
+
+st.subheader("Performance Statistics")
+
+v7_history = st.session_state.get("v7_closed_trades", [])
+
+if v7_history:
+
+    wins = sum(1 for t in v7_history if t["pnl"] > 0)
+    losses = sum(1 for t in v7_history if t["pnl"] < 0)
+
+    total = len(v7_history)
+    win_rate = wins / total * 100
+
+    total_pnl = sum(t["pnl"] for t in v7_history)
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Closed Trades", total)
+    col2.metric("Win Rate", f"{win_rate:.1f}%")
+    col3.metric("Total P/L", f"${total_pnl:.2f}")
+
+else:
+    st.info("No closed trades recorded yet.")
+
+st.subheader("Opportunity Ranking")
+
+v7_opportunities = st.session_state.get(
+    "v5_scan_results", []
+)
+
+if v7_opportunities:
+
+    ranked = sorted(
+        v7_opportunities,
+        key=lambda x: x["symbol"]
+    )
+
+    st.dataframe(ranked)
+
+else:
+    st.info("Run the Version 5 scanner to populate opportunities.")
+
+st.caption(
+    "Risk estimates assume hypothetical premium changes. "
+    "Actual option prices, liquidity, and execution may differ. "
+    "Stop-loss and take-profit levels are analytical only; "
+    "they do not automatically execute."
+)
