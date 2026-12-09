@@ -565,7 +565,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .execute()
         )
 
-        account_rows = v9_normalize_rows(account.data)
+        st.write("DEBUG:", type(account.data).__name__, repr(account.data))
 
         if account_rows:
             st.session_state.v6_balance = float(
