@@ -4,13 +4,13 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, date
 
-st.set_page_config(page_title="Robinhood Paper Trading Lab V3", page_icon="📈", layout="wide")
+st.set_page_config(page_title="Robinhood Paper Trading Lab V4", page_icon="📈", layout="wide")
 DEFAULT_CASH = 100.0
 STOCKS = ["SPY", "QQQ", "AAPL", "NVDA", "AMD", "TSLA"]
 CRYPTOS = ["BTC-USD", "ETH-USD", "SOL-USD", "DOGE-USD"]
 
-st.title("📈 Robinhood Paper Trading Lab — Version 3")
-st.caption("Paper-only simulator • Stocks, crypto & interactive hypothetical options • No brokerage connection")
+st.title("📈 Robinhood Paper Trading Lab — Version 4")
+st.caption("Paper-only simulator • Stocks, crypto & market-chain and manual-quote hypothetical options • No brokerage connection")
 st.warning("SIMULATION ONLY. This app does not connect to Robinhood or send real orders. Market data and option quotes may be delayed, incomplete, rate-limited, or unavailable. Simulated results do not predict real trading results.")
 
 initial = {"cash": DEFAULT_CASH, "positions": {}, "options_positions": {}, "trades": [], "starting_cash": DEFAULT_CASH, "daily_start_equity": DEFAULT_CASH, "daily_date": str(date.today()), "scan_quotes": {}, "scan_rows": [], "option_contracts": [], "option_underlying": "AAPL", "option_expiry": None, "option_side": "CALL"}
@@ -223,101 +223,162 @@ if st.button("Submit simulated stock / crypto order"):
             st.success("Simulated sell recorded.")
             st.rerun()
 
-# Interactive options paper simulator
-st.subheader("Options Paper Trading Simulator")
-st.caption("Choose a CALL or PUT, load a real option-chain quote, and simulate opening or closing a position. Standard equity options are modeled as 100 shares per contract. Quotes may be delayed; this is not a broker execution.")
-opt_a, opt_b, opt_c = st.columns(3)
-with opt_a:
-    underlying = st.selectbox("Underlying stock", STOCKS, key="v3_opt_underlying")
-with opt_b:
-    side = st.radio("Contract type", ["CALL", "PUT"], horizontal=True, key="v3_opt_side")
-with opt_c:
-    contracts_to_buy = st.number_input("Contracts", min_value=1, max_value=10, value=1, step=1, key="v3_opt_qty")
+# Version 4 options paper simulator: market-chain attempt + always-available manual fallback
+st.subheader("Options Paper Trading Simulator — Version 4")
+st.caption("Paper-only. Try the market-data chain first; if the data provider does not return expirations or strikes, use the manual quote fallback. Never treat manually entered premiums as live quotes.")
 
-try:
-    ticker = yf.Ticker(underlying)
-    expiry_list = list(ticker.options)
-except Exception:
-    expiry_list = []
+tab_chain, tab_manual = st.tabs(["Market option chain", "Manual quote fallback"])
 
-if expiry_list:
-    expiry = st.selectbox("Expiration date", expiry_list, key="v3_opt_expiry")
-    if st.button("Load / refresh CALL & PUT contracts"):
+chain_contract = None
+with tab_chain:
+    st.write("**Attempt to retrieve an options chain**")
+    chain_underlying = st.selectbox("Underlying for chain", STOCKS, key="v4_chain_underlying")
+    if st.button("Load available expirations", key="v4_load_expirations"):
         try:
-            chain = ticker.option_chain(expiry)
-            chain_df = chain.calls.copy() if side == "CALL" else chain.puts.copy()
-            chain_df["mid"] = (chain_df["bid"].fillna(0) + chain_df["ask"].fillna(0)) / 2
-            chain_df = chain_df[(chain_df["bid"] > 0) & (chain_df["ask"] > 0) & (chain_df["mid"] > 0)]
-            if chain_df.empty:
-                st.session_state.option_contracts = []
-                st.warning("No two-sided quotes were returned for this option type and expiration.")
-            else:
-                chain_df["spread_pct"] = (chain_df["ask"] - chain_df["bid"]) / chain_df["mid"] * 100
-                chain_df = chain_df.sort_values(["spread_pct", "volume"], ascending=[True, False]).head(60)
-                st.session_state.option_contracts = [{"symbol": str(r.contractSymbol), "type": side, "underlying": underlying, "expiry": expiry, "strike": float(r.strike), "bid": float(r.bid), "ask": float(r.ask), "mid": float(r.mid)} for r in chain_df.itertuples()]
-                # Refresh marks for any held positions included in the returned chain.
-                refreshed = {c["symbol"]: c for c in st.session_state.option_contracts}
-                for key, pos in st.session_state.options_positions.items():
-                    if key in refreshed:
-                        pos["mark"] = refreshed[key]["mid"]
-                        pos["bid"] = refreshed[key]["bid"]
-                        pos["ask"] = refreshed[key]["ask"]
-                st.success(f"Loaded {len(st.session_state.option_contracts)} {side} contracts. Select a strike below.")
+            chain_ticker = yf.Ticker(chain_underlying)
+            expirations = list(chain_ticker.options or [])
+            st.session_state["v4_expirations"] = expirations
+            st.session_state["v4_expiry_underlying"] = chain_underlying
+            if not expirations:
+                st.warning("The data provider returned no expiration dates. Use the Manual quote fallback tab.")
         except Exception as exc:
-            st.error(f"Could not retrieve the option chain: {exc}")
-else:
-    st.warning("The data provider did not return option expirations for this symbol. Try another stock later.")
+            st.session_state["v4_expirations"] = []
+            st.warning(f"Could not retrieve expirations ({exc}). Use the Manual quote fallback tab.")
 
-contracts = st.session_state.option_contracts
-if contracts:
-    matching = [c for c in contracts if c["underlying"] == underlying and c["type"] == side]
-    if matching:
-        labels = [f"{c['type']} {c['underlying']} ${c['strike']:.2f} exp {c['expiry']} | bid ${c['bid']:.2f} / ask ${c['ask']:.2f} / mid ${c['mid']:.2f}" for c in matching]
-        selected_label = st.selectbox("Choose strike / contract", labels, key="v3_opt_contract")
-        chosen = matching[labels.index(selected_label)]
-        est_cost = chosen["mid"] * 100 * contracts_to_buy
-        st.write(f"**Estimated premium:** ${chosen['mid']:.2f} per share")
-        st.write(f"**Estimated total debit:** ${est_cost:,.2f} ({contracts_to_buy} × 100 × ${chosen['mid']:.2f})")
-        st.caption(f"Bid/ask spread: ${chosen['ask'] - chosen['bid']:.2f}. Midpoint is an estimate, not a guaranteed fill price.")
-        if st.button("Buy selected option — PAPER ONLY", type="primary"):
+    expirations = st.session_state.get("v4_expirations", [])
+    if expirations and st.session_state.get("v4_expiry_underlying") == chain_underlying:
+        chosen_expiry = st.selectbox("Expiration date", expirations, key="v4_chain_expiry")
+        chain_side = st.radio("Option type", ["CALL", "PUT"], horizontal=True, key="v4_chain_side")
+        if st.button("Load strikes and quotes", key="v4_load_chain"):
+            try:
+                chain_ticker = yf.Ticker(chain_underlying)
+                option_chain = chain_ticker.option_chain(chosen_expiry)
+                raw = option_chain.calls.copy() if chain_side == "CALL" else option_chain.puts.copy()
+                for col in ["bid", "ask", "strike"]:
+                    if col not in raw.columns:
+                        raw[col] = np.nan
+                raw["bid"] = pd.to_numeric(raw["bid"], errors="coerce")
+                raw["ask"] = pd.to_numeric(raw["ask"], errors="coerce")
+                raw["strike"] = pd.to_numeric(raw["strike"], errors="coerce")
+                raw["mid"] = (raw["bid"] + raw["ask"]) / 2
+                raw = raw[(raw["bid"] > 0) & (raw["ask"] > 0) & (raw["mid"] > 0)].copy()
+                if raw.empty:
+                    st.session_state["v4_chain_contracts"] = []
+                    st.warning("No usable two-sided quotes were returned. Use the Manual quote fallback tab.")
+                else:
+                    raw = raw.sort_values("strike")
+                    st.session_state["v4_chain_contracts"] = [
+                        {"symbol": str(r.get("contractSymbol", "")), "type": chain_side,
+                         "underlying": chain_underlying, "expiry": chosen_expiry,
+                         "strike": float(r["strike"]), "bid": float(r["bid"]),
+                         "ask": float(r["ask"]), "mid": float(r["mid"])}
+                        for _, r in raw.iterrows()
+                    ]
+                    st.success(f"Loaded {len(st.session_state['v4_chain_contracts'])} contracts.")
+            except Exception as exc:
+                st.session_state["v4_chain_contracts"] = []
+                st.warning(f"Could not retrieve strikes/quotes ({exc}). Use the Manual quote fallback tab.")
+
+    loaded_chain = st.session_state.get("v4_chain_contracts", [])
+    if loaded_chain:
+        chain_labels = [
+            f"{c['type']} {c['underlying']} ${c['strike']:.2f} exp {c['expiry']} | bid ${c['bid']:.2f} / ask ${c['ask']:.2f} / mid ${c['mid']:.2f}"
+            for c in loaded_chain
+        ]
+        selected_chain_label = st.selectbox("Select a quoted contract", chain_labels, key="v4_selected_chain")
+        chain_contract = loaded_chain[chain_labels.index(selected_chain_label)]
+        chain_qty = st.number_input("Number of contracts", min_value=1, max_value=10, value=1, step=1, key="v4_chain_qty")
+        chain_cost = chain_contract["mid"] * 100 * chain_qty
+        st.write(f"Estimated debit at midpoint: **${chain_cost:,.2f}**")
+        if st.button("Buy selected quoted option — PAPER ONLY", key="v4_buy_chain", type="primary"):
             if locked:
                 st.error("Daily loss guard is active; new simulated buys are paused.")
-            elif est_cost > st.session_state.cash:
-                st.error(f"Insufficient paper cash. This position is estimated at ${est_cost:,.2f}; available cash is ${st.session_state.cash:,.2f}. Try a lower-premium contract or reset the paper account.")
-            elif chosen["symbol"] in st.session_state.options_positions:
-                st.error("This exact contract is already open. Close it before opening another position in the same contract.")
+            elif chain_cost > st.session_state.cash:
+                st.error(f"Insufficient paper cash. Estimated cost ${chain_cost:,.2f}; available ${st.session_state.cash:,.2f}.")
+            elif chain_contract["symbol"] in st.session_state.options_positions:
+                st.error("This exact contract is already open.")
             else:
-                st.session_state.cash -= est_cost
-                st.session_state.options_positions[chosen["symbol"]] = {**chosen, "contracts": int(contracts_to_buy), "entry_premium": chosen["mid"], "mark": chosen["mid"], "cost": est_cost, "opened_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-                record_trade(chosen["symbol"], "BUY", contracts_to_buy, chosen["mid"] * 100, f"Paper {side} purchase; estimated midpoint × 100", "Option")
-                st.success("Hypothetical options position opened in the paper account.")
+                pos = {**chain_contract, "contracts": int(chain_qty),
+                       "entry_premium": chain_contract["mid"], "mark": chain_contract["mid"],
+                       "cost": chain_cost, "opened_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                       "quote_source": "Yahoo Finance option-chain midpoint"}
+                st.session_state.cash -= chain_cost
+                st.session_state.options_positions[chain_contract["symbol"]] = pos
+                record_trade(chain_contract["symbol"], "BUY", chain_qty, chain_contract["mid"] * 100,
+                             "Paper option purchase; option-chain midpoint × 100", "Option")
+                st.success("Simulated option purchase recorded.")
                 st.rerun()
-    else:
-        st.info("Press Load / refresh after changing the underlying or CALL/PUT selection.")
+
+with tab_manual:
+    st.info("Use this when the free data source has no option expirations/strikes. Enter a premium from a quote you obtain separately. This is a manual estimate, not a live market quote.")
+    with st.form("v4_manual_option_form"):
+        m1, m2 = st.columns(2)
+        with m1:
+            manual_underlying = st.selectbox("Underlying stock", STOCKS, key="v4_manual_underlying")
+            manual_side = st.radio("Contract type", ["CALL", "PUT"], horizontal=True, key="v4_manual_side")
+            manual_expiry = st.date_input("Expiration date", value=date.today(), min_value=date.today(), key="v4_manual_expiry")
+        with m2:
+            manual_strike = st.number_input("Strike price ($)", min_value=0.01, value=100.00, step=1.0, key="v4_manual_strike")
+            manual_premium = st.number_input("Estimated premium per share ($)", min_value=0.01, value=0.50, step=0.05, key="v4_manual_premium")
+            manual_qty = st.number_input("Number of contracts", min_value=1, max_value=10, value=1, step=1, key="v4_manual_qty")
+        manual_submit = st.form_submit_button("Buy manual-quote option — PAPER ONLY", type="primary")
+    manual_total = float(manual_premium) * 100 * int(manual_qty)
+    st.write(f"Estimated debit: **${manual_total:,.2f}** ({manual_qty} × 100 × ${manual_premium:.2f})")
+    st.caption("Manual-quote positions retain the entered premium as their mark until you manually close them. This does not fetch or update a market price.")
+    if manual_submit:
+        manual_symbol = f"MANUAL-{manual_underlying}-{manual_side}-{manual_expiry.isoformat()}-{manual_strike:.2f}"
+        if locked:
+            st.error("Daily loss guard is active; new simulated buys are paused.")
+        elif manual_total > st.session_state.cash:
+            st.error(f"Insufficient paper cash. Estimated cost ${manual_total:,.2f}; available ${st.session_state.cash:,.2f}.")
+        elif manual_symbol in st.session_state.options_positions:
+            st.error("This manually defined contract is already open. Close it before opening another.")
+        else:
+            manual_pos = {
+                "symbol": manual_symbol, "type": manual_side, "underlying": manual_underlying,
+                "expiry": manual_expiry.isoformat(), "strike": float(manual_strike),
+                "bid": float(manual_premium), "ask": float(manual_premium),
+                "mid": float(manual_premium), "contracts": int(manual_qty),
+                "entry_premium": float(manual_premium), "mark": float(manual_premium),
+                "cost": manual_total, "opened_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "quote_source": "User-entered estimate"
+            }
+            st.session_state.cash -= manual_total
+            st.session_state.options_positions[manual_symbol] = manual_pos
+            record_trade(manual_symbol, "BUY", manual_qty, float(manual_premium) * 100,
+                         "Manual-premium paper option purchase; mark does not auto-update", "Option")
+            st.success("Manual-quote simulated option purchase recorded.")
+            st.rerun()
 
 st.markdown("#### Open hypothetical options positions")
 if st.session_state.options_positions:
     option_rows = []
     for sym, pos in st.session_state.options_positions.items():
-        mark = pos.get("mark", pos["entry_premium"])
+        mark = float(pos.get("mark", pos["entry_premium"]))
         value = pos["contracts"] * 100 * mark
         pnl = value - pos["cost"]
-        option_rows.append({"Contract": sym, "Type": pos["type"], "Underlying": pos["underlying"], "Strike": pos["strike"], "Expiry": pos["expiry"], "Contracts": pos["contracts"], "Entry premium": pos["entry_premium"], "Latest mark": mark, "Estimated value": value, "Unrealized P/L": pnl})
+        option_rows.append({
+            "Contract": sym, "Type": pos["type"], "Underlying": pos["underlying"],
+            "Strike": pos["strike"], "Expiry": pos["expiry"], "Contracts": pos["contracts"],
+            "Entry premium": pos["entry_premium"], "Latest mark": mark,
+            "Estimated value": value, "Unrealized P/L": pnl, "Quote source": pos.get("quote_source", "Unknown")
+        })
     st.dataframe(pd.DataFrame(option_rows), use_container_width=True, hide_index=True)
-    close_symbol = st.selectbox("Select option position to close", list(st.session_state.options_positions.keys()), key="v3_close_option")
+    close_symbol = st.selectbox("Select option position to close", list(st.session_state.options_positions.keys()), key="v4_close_option")
     close_pos = st.session_state.options_positions[close_symbol]
-    close_mark = close_pos.get("mark", close_pos["entry_premium"])
-    if st.button("Close selected option — PAPER ONLY"):
+    close_mark = float(close_pos.get("mark", close_pos["entry_premium"]))
+    if st.button("Close selected option — PAPER ONLY", key="v4_close_option_button"):
         proceeds = close_pos["contracts"] * 100 * close_mark
         pnl = proceeds - close_pos["cost"]
         st.session_state.cash += proceeds
-        record_trade(close_symbol, "SELL", close_pos["contracts"], close_mark * 100, f"Paper close at latest stored midpoint; estimated P/L ${pnl:+.2f}", "Option")
+        record_trade(close_symbol, "SELL", close_pos["contracts"], close_mark * 100,
+                     f"Paper close at stored mark; estimated P/L ${pnl:+.2f}", "Option")
         del st.session_state.options_positions[close_symbol]
-        st.success(f"Simulated close recorded. Estimated trade P/L: ${pnl:+.2f}. Refresh the option chain before closing for a newer available quote.")
+        st.success(f"Simulated close recorded. Estimated P/L: ${pnl:+.2f}.")
         st.rerun()
-    st.caption("Option marks update when you load/refresh the matching underlying, CALL/PUT side, and expiration chain. If no fresh quote is available, the last stored mark is retained.")
+    st.caption("Market-chain marks update only when a fresh chain is loaded and the held contract is present. Manual-quote marks do not auto-update. Closing uses the stored mark, not a broker fill.")
 else:
-    st.info("No open options positions. Load a CALL or PUT chain, select a contract, and buy it with paper cash to begin.")
+    st.info("No open options positions. Load a market chain or use the manual quote fallback to create a paper position.")
 
 # Performance and trade journal
 st.subheader("Performance & trade journal")
@@ -332,9 +393,9 @@ p4.metric("Total account change", f"${change_total:+.2f}")
 if st.session_state.trades:
     hist = pd.DataFrame(st.session_state.trades)
     st.dataframe(hist.iloc[::-1], use_container_width=True, hide_index=True)
-    st.download_button("Download trade journal CSV", hist.to_csv(index=False), "paper_trades_v3.csv", "text/csv")
+    st.download_button("Download trade journal CSV", hist.to_csv(index=False), "paper_trades_v4.csv", "text/csv")
 else:
     st.info("No paper trades recorded yet. Your journal will appear here after simulated orders.")
 
 st.divider()
-st.caption("V3 remains a paper simulator: long-only stock/crypto positions, no margin, leverage, shorting, live execution, or broker connection. Options are modeled with estimated midpoint quotes and the standard 100-share multiplier; spreads, fees, slippage, exercise, assignment, and expiration settlement are not fully modeled. Session data may reset when the app server restarts. I'm not a financial advisor; this is not a recommendation to trade.")
+st.caption("V4 remains a paper simulator: long-only stock/crypto positions, no margin, leverage, shorting, live execution, or broker connection. Options are modeled with estimated midpoint quotes and the standard 100-share multiplier; spreads, fees, slippage, exercise, assignment, and expiration settlement are not fully modeled. Session data may reset when the app server restarts. I'm not a financial advisor; this is not a recommendation to trade.")
