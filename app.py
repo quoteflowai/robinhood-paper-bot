@@ -380,6 +380,127 @@ if st.session_state.options_positions:
 else:
     st.info("No open options positions. Load a market chain or use the manual quote fallback to create a paper position.")
 
+Python
+
+# ==========================================
+# VERSION 5 - AUTOMATED OPTIONS SCANNER
+# ==========================================
+
+st.header("🚀 Version 5 - Options Opportunity Scanner")
+
+st.caption("Paper trading only. No real-money orders.")
+
+import math
+
+if "v5_scan_results" not in st.session_state:
+    st.session_state.v5_scan_results = []
+
+if "v5_paper_trades" not in st.session_state:
+    st.session_state.v5_paper_trades = []
+
+v5_symbols = ["AAPL", "MSFT", "NVDA", "AMD", "TSLA", "SPY", "QQQ"]
+
+v5_symbol = st.selectbox(
+    "Select underlying asset",
+    v5_symbols,
+    key="v5_symbol"
+)
+
+v5_price = st.number_input(
+    "Current stock price ($)",
+    min_value=0.01,
+    value=100.00,
+    step=1.00,
+    key="v5_price"
+)
+
+v5_signal = st.selectbox(
+    "Market direction",
+    ["BULLISH", "BEARISH", "NEUTRAL"],
+    key="v5_signal"
+)
+
+v5_strike = st.number_input(
+    "Hypothetical strike price ($)",
+    min_value=0.01,
+    value=100.00,
+    step=1.00,
+    key="v5_strike"
+)
+
+v5_premium = st.number_input(
+    "Estimated option premium per share ($)",
+    min_value=0.01,
+    value=2.00,
+    step=0.05,
+    key="v5_premium"
+)
+
+v5_expiration = st.date_input(
+    "Expiration date",
+    key="v5_expiration"
+)
+
+v5_contracts = st.number_input(
+    "Number of contracts",
+    min_value=1,
+    max_value=10,
+    value=1,
+    step=1,
+    key="v5_contracts"
+)
+
+v5_option_type = "CALL" if v5_signal == "BULLISH" else "PUT"
+
+v5_debit = round(v5_premium * 100 * v5_contracts, 2)
+
+v5_breakeven = (
+    v5_strike + v5_premium
+    if v5_option_type == "CALL"
+    else v5_strike - v5_premium
+)
+
+st.subheader("Hypothetical Trade Analysis")
+
+st.write("Underlying:", v5_symbol)
+st.write("Suggested option:", v5_option_type)
+st.write("Market signal:", v5_signal)
+st.write("Expiration:", v5_expiration)
+st.write("Strike:", f"${v5_strike:.2f}")
+st.write("Estimated premium:", f"${v5_premium:.2f}")
+st.write("Total debit:", f"${v5_debit:.2f}")
+st.write("Breakeven:", f"${v5_breakeven:.2f}")
+
+if st.button("SCAN OPTIONS OPPORTUNITY", key="v5_scan"):
+    if v5_signal == "NEUTRAL":
+        st.warning("No directional trade. Scanner recommends HOLD.")
+    else:
+        result = {
+            "symbol": v5_symbol,
+            "type": v5_option_type,
+            "signal": v5_signal,
+            "strike": v5_strike,
+            "premium": v5_premium,
+            "expiration": str(v5_expiration),
+            "contracts": v5_contracts,
+            "debit": v5_debit
+        }
+
+        st.session_state.v5_scan_results.append(result)
+
+        st.success("Hypothetical opportunity generated!")
+
+if st.session_state.v5_scan_results:
+    st.subheader("Scanner Results")
+    st.dataframe(st.session_state.v5_scan_results)
+
+    st.warning(
+        "These are manually entered hypothetical quotes, "
+        "not live market data or verified trading signals."
+    )
+
+st.divider()
+
 # Performance and trade journal
 st.subheader("Performance & trade journal")
 closed = [t for t in st.session_state.trades if t["action"] == "SELL"]
