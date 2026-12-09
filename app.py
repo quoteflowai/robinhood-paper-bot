@@ -597,7 +597,7 @@ if supabase is not None and not st.session_state.get("v9_loaded", False):
             .execute()
         )
 
-        closed_rows = v9_normalize_rows(closed.data)
+        closed_rows = []
 
         st.session_state.v7_closed_trades = [
             {
