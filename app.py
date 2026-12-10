@@ -671,6 +671,7 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
         st.error("Insufficient paper trading funds.")
 
     else:
+        
         trade = {
             "symbol": v6_symbol,
             "type": v6_type,
@@ -681,18 +682,9 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
         }
 
         st.session_state.v6_balance -= v6_cost
-                st.session_state.v6_balance -= v6_cost
         st.session_state.v6_positions.append(trade)
 
         if supabase is not None:
-            supabase.table("paper_positions").insert({
-                "symbol": v6_symbol,
-                "type": v6_type,
-                "strike": float(v6_strike),
-                "premium": float(v6_premium),
-                "contracts": int(v6_contracts)
-            }).execute()
-                if supabase is not None:
             supabase.table("paper_positions").insert({
                 "symbol": v6_symbol,
                 "type": v6_type,
@@ -704,9 +696,11 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
             supabase.table("paper_account").update({
                 "cash_balance": float(st.session_state.v6_balance)
             }).eq("id", 1).execute()
+
         st.session_state.v6_history.append(trade.copy())
 
         st.success("Paper trade executed successfully!")
+
 
 st.subheader("Open Paper Positions")
 
