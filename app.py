@@ -672,13 +672,13 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
 
     else:
         
-        trade = {
+                trade = {
             "symbol": v6_symbol,
             "type": v6_type,
-            "strike": v6_strike,
-            "premium": v6_premium,
-            "contracts": v6_contracts,
-            "cost": v6_cost
+            "strike": float(v6_strike),
+            "premium": float(v6_premium),
+            "contracts": int(v6_contracts),
+            "cost": float(v6_cost)
         }
 
         st.session_state.v6_balance -= v6_cost
@@ -690,17 +690,11 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
                 "type": v6_type,
                 "strike": float(v6_strike),
                 "premium": float(v6_premium),
-                "contracts": int(v6_contracts)
+                "contracts": int(v6_contracts),
+                "cost": float(v6_cost)
             }).execute()
 
-            supabase.table("paper_account").update({
-                "cash_balance": float(st.session_state.v6_balance)
-            }).eq("id", 1).execute()
-
-        st.session_state.v6_history.append(trade.copy())
-
         st.success("Paper trade executed successfully!")
-
 
 st.subheader("Open Paper Positions")
 
