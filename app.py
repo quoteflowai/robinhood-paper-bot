@@ -672,7 +672,7 @@ if st.button("EXECUTE PAPER TRADE", key="v6_execute"):
 
     else:
         
-                trade = {
+        trade = {
             "symbol": v6_symbol,
             "type": v6_type,
             "strike": float(v6_strike),
